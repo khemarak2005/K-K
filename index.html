@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport"
+ content="width=device-width, initial-scale=1.0,
+ maximum-scale=1.0, user-scalable=no">
+
+<title>Kla Klok</title>
+
+<style>
+*,*::before,*::after{box-sizing:border-box}
+html,body{
+ margin:0; min-height:100vh;
+ font-family:'Segoe UI',system-ui;
+ text-align:center;
+ touch-action:manipulation;
+ -webkit-text-size-adjust:100%;
+ background:linear-gradient(-45deg,#63dff0,#c850c0,#16df16,#e69807);
+ background-size:400% 400%;
+ animation:bg 10s ease infinite;
+}
+@keyframes bg{
+ 0%{background-position:0% 50%}
+ 50%{background-position:100% 50%}
+ 100%{background-position:0% 50%}
+}
+.hidden{display:none}
+
+/* AUTH */
+.auth-box{
+ max-width:340px; margin:70px auto;
+ padding:24px; background:#fff;
+ border-radius:22px;
+ box-shadow:0 25px 50px rgba(0,0,0,.3);
+}
+.field{position:relative;margin-top:14px}
+.field span{position:absolute;left:14px;top:50%;transform:translateY(-50%)}
+.field input{
+ width:100%; padding:12px 14px 12px 42px;
+ border-radius:14px; border:1px solid #ccc
+}
+.file-field{
+ margin-top:14px; padding:12px;
+ display:flex; justify-content:space-between;
+ border:1px dashed #14b8a6; border-radius:14px
+}
+.primary-btn{
+ width:70%; margin-top:18px; padding:14px;
+ border:none; border-radius:16px;
+ background:linear-gradient(135deg,#14b8a6,#2dd4bf);
+ color:#fff; font-weight:bold; cursor:pointer
+}
+
+/* TOP BAR */
+.top-bar{
+ position:fixed; top:14px; right:14px;
+ display:none; align-items:center; gap:10px;
+ background:rgba(255,255,255,.25);
+ backdrop-filter:blur(10px);
+ padding:10px 18px; border-radius:15px
+}
+.top-bar img{width:42px;height:42px;border-radius:50%}
+
+/* GAME */
+.board{
+ max-width:420px; margin:20px auto;
+ display:grid; grid-template-columns:repeat(3,1fr); gap:12px
+}
+.item{
+ background:#fff; border-radius:18px;
+ padding:16px; cursor:pointer
+}
+.item.active{outline:4px solid gold}
+.icon{font-size:36px}
+.result{display:flex;justify-content:center;gap:10px;margin-top:12px}
+.die{
+ background:#fff; padding:14px; border-radius:16px;
+ animation:shake .4s
+}
+@keyframes shake{
+ 0%{transform:rotate(0)}
+ 25%{transform:rotate(10deg)}
+ 50%{transform:rotate(-10deg)}
+ 75%{transform:rotate(10deg)}
+ 100%{transform:rotate(0)}
+}
+
+/* RANK */
+.rank{
+ background:#fff; max-width:420px;
+ margin:26px auto; padding:16px; border-radius:20px
+}
+.rank-item{
+ display:flex; align-items:center; gap:10px;
+ padding:8px; border-radius:14px;
+ background:#f3f4f6
+}
+.rank-avatar{width:36px;height:36px;border-radius:50%}
+.rank-name{flex:1;font-weight:600}
+#coinLayer{
+  position:fixed;
+  inset:0;
+  pointer-events:none;
+  overflow:hidden;
+  z-index:9999;
+}
+
+.coin{
+  position:absolute;
+  font-size:26px;
+  animation:flyCoin 1.2s ease-out forwards;
+}
+
+@keyframes flyCoin{
+  0%{
+    transform:translateY(0) scale(1);
+    opacity:1;
+  }
+  100%{
+    transform:translateY(-160px) scale(0.3);
+    opacity:0;
+  }
+}/* ===== COINS LAYER ===== */
+#coinLayer{
+  position:fixed;
+  inset:0;
+  pointer-events:none;
+  overflow:hidden;
+  z-index:9999;
+}
+
+.coin{
+  position:absolute;
+  font-size:26px;
+  animation:flyToTop 1.2s ease-out forwards;
+}
+
+@keyframes flyToTop{
+  0%{
+    transform:translate(0,0) scale(1);
+    opacity:1;
+  }
+  100%{
+    transform:translate(var(--dx), var(--dy)) scale(.4);
+    opacity:0;
+  }
+}
+
+/* ===== WIN TEXT ===== */
+#winText{
+  position:fixed;
+  left:50%;
+  top:50%;
+  transform:translate(-50%,-50%);
+  font-size:34px;
+  font-weight:bold;
+  color:#ffd700;
+  text-shadow:0 4px 10px rgba(0,0,0,.4);
+  opacity:0;
+  pointer-events:none;
+  z-index:10000;
+}
+
+#winText.show{
+  animation:winPop 1.2s ease forwards;
+}
+
+@keyframes winPop{
+  0%{transform:translate(-50%,-40%) scale(.4);opacity:0}
+  30%{opacity:1}
+  100%{transform:translate(-50%,-80%) scale(1);opacity:0}
+}
+/* ===== GOAL ===== */
+#goalBox{
+  max-width:420px;
+  margin:54px auto;
+  background:rgba(255,255,255,.9);
+  border-radius:16px;
+  padding:12px;
+  box-shadow:0 10px 25px rgba(0,0,0,.25);
+}
+
+.goal-text{
+  font-weight:bold;
+  margin-bottom:6px;
+  color:#92400e;
+}
+
+.goal-bar{
+  width:100%;
+  height:14px;
+  background:#e5e7eb;
+  border-radius:999px;
+  overflow:hidden;
+}
+
+#goalProgress{
+  height:100%;
+  width:0%;
+  background:linear-gradient(90deg,#facc15,#f59e0b,#ea580c);
+  transition:width .5s ease;
+}
+
+
+</style>
+</head>
+
+<body>
+<div id="coinLayer"></div>
+<div id="winText"></div>
+<!-- AUDIO -->
+<audio id="rollSound" preload="auto"
+ src="https://assets.mixkit.co/sfx/preview/mixkit-dice-roll-1642.mp3"></audio>
+<audio id="winSound" preload="auto"
+ src="https://assets.mixkit.co/sfx/preview/mixkit-achievement-bell-600.mp3"></audio>
+ <audio id="revealSound" preload="auto"
+ src="https://assets.mixkit.co/sfx/preview/mixkit-game-click-1114.mp3"></audio>
+ <audio id="jackpotSound" preload="auto"
+ src="https://assets.mixkit.co/sfx/preview/mixkit-winning-chimes-2015.mp3"></audio>
+
+
+<!-- REGISTER -->
+<div id="registerBox" class="auth-box">
+<h2>📝 Register</h2>
+<div class="field"><span>👤</span><input id="regUser" placeholder="Username"></div>
+<div class="field"><span>🔒</span><input id="regPass" type="password" placeholder="Password"></div>
+<div class="file-field">
+<label>📷 Photo<input id="regPhoto" type="file" hidden></label>
+<span id="fileName">No file</span>
+</div>
+<button class="primary-btn" onclick="register()">Register</button>
+<p><a href="#" onclick="showLogin()">Login</a></p>
+</div>
+
+<!-- LOGIN -->
+<div id="loginBox" class="auth-box hidden">
+<h2>🔐 Login</h2>
+<div class="field"><span>👤</span><input id="logUser"></div>
+<div class="field"><span>🔒</span><input id="logPass" type="password"></div>
+<button class="primary-btn" onclick="login()">Login</button>
+</div>
+
+<button id="soundBtn" onclick="toggleSound()">🔊</button>
+<div id="coinLayer"></div>
+
+
+<!-- TOP BAR -->
+<div id="topBar" class="top-bar">
+<img id="avatar">
+<div><b id="user"></b><br>💰 <span id="coins"></span></div>
+<button onclick="logout()">🚪</button>
+</div>
+<!-- GOAL -->
+<div id="goalBox">
+  <div class="goal-text">
+    🏆 Champion Goal: <b id="goalCoins">500</b> coins
+  </div>
+  <div class="goal-bar">
+    <div id="goalProgress"></div>
+  </div>
+</div>
+
+<!-- GAME -->
+<div id="game" class="hidden">
+<h2 align="left">🎲 Kla Klok</h2>
+<div id="board" class="board"></div>
+<button class="primary-btn" onclick="enableAudio(); rollDice()">
+  🎲 Roll
+</button>
+
+<div id="diceResult"></div>
+
+<div class="rank">
+<h3>🏆 Ranking</h3>
+<div id="ranking"></div>
+</div>
+</div>
+
+<script>
+  const RESET_COINS = 100;
+const WAIT_TIME = 60 * 60 * 1000; // 1 hour
+
+  const GOAL_COINS = 500;
+function updateGoal(){
+  const percent = Math.min((coins / GOAL_COINS) * 100, 100);
+  document.getElementById('goalProgress').style.width = percent + '%';
+}
+function championWin(){
+  if(soundOn){
+    winSound.currentTime = 0;
+    winSound.play();
+  }
+
+  showWinText('CHAMPION 🏆');
+  flyCoinsToTop(25);
+  vibrateWin();
+
+  setTimeout(()=>{
+    alert('🏆 CONGRATULATIONS!\nYou reached 500 coins and became CHAMPION!');
+  },500);
+}
+
+/* AUDIO */
+let audioReady = false;
+let soundOn = true;
+
+const winSound  = document.getElementById('winSound');
+const revealSound = document.getElementById('revealSound');
+const jackpotSound = document.getElementById('jackpotSound');
+
+const rollSound = new Audio(
+      'https://actions.google.com/sounds/v1/cartoon/wood_plank_flicks.ogg'
+    );
+
+
+
+function enableAudio(){
+  if (audioReady) return;
+
+  rollSound.muted = true;
+  winSound.muted = true;
+  revealSound.muted = true;
+  jackpotSound.muted = true;
+
+  rollSound.play().then(() => {
+    rollSound.pause();
+    rollSound.currentTime = 0;
+
+    rollSound.muted = false;
+    winSound.muted = false;
+    revealSound.muted = false;
+    jackpotSound.muted = false;
+
+    audioReady = true;
+  }).catch(()=>{});
+}
+/* 🪙 COINS FLY TO TOP BAR */
+function flyCoinsToTop(count = 10){
+  const layer = document.getElementById('coinLayer');
+  const topBar = document.getElementById('coins'); // 💰 text span
+
+  const rect = topBar.getBoundingClientRect();
+
+  for(let i=0;i<count;i++){
+    const coin = document.createElement('div');
+    coin.className = 'coin';
+    coin.textContent = '🪙';
+
+    const startX = window.innerWidth/2 + (Math.random()*100-50);
+    const startY = window.innerHeight/2;
+
+    const dx = rect.left - startX;
+    const dy = rect.top - startY;
+
+    coin.style.left = startX+'px';
+    coin.style.top  = startY+'px';
+    coin.style.setProperty('--dx', dx+'px');
+    coin.style.setProperty('--dy', dy+'px');
+    coin.style.animationDelay = (Math.random()*0.25)+'s';
+
+    layer.appendChild(coin);
+    setTimeout(()=>coin.remove(),1300);
+  }
+}
+
+/* 🏆 WIN TEXT */
+function showWinText(amount){
+  const t = document.getElementById('winText');
+  t.textContent = `+${amount} COINS`;
+  t.classList.remove('show');
+  void t.offsetWidth;
+  t.classList.add('show');
+}
+
+/* 📳 VIBRATION (mobile) */
+function vibrateWin(){
+  if(navigator.vibrate){
+    navigator.vibrate([120,60,120]);
+  }
+}
+/* 🪙 COINS FLY TO TOP BAR */
+function flyCoinsToTop(count = 10){
+  const layer = document.getElementById('coinLayer');
+  const topBar = document.getElementById('coins'); // 💰 text span
+
+  const rect = topBar.getBoundingClientRect();
+
+  for(let i=0;i<count;i++){
+    const coin = document.createElement('div');
+    coin.className = 'coin';
+    coin.textContent = '🪙';
+
+    const startX = window.innerWidth/2 + (Math.random()*100-50);
+    const startY = window.innerHeight/2;
+
+    const dx = rect.left - startX;
+    const dy = rect.top - startY;
+
+    coin.style.left = startX+'px';
+    coin.style.top  = startY+'px';
+    coin.style.setProperty('--dx', dx+'px');
+    coin.style.setProperty('--dy', dy+'px');
+    coin.style.animationDelay = (Math.random()*0.25)+'s';
+
+    layer.appendChild(coin);
+    setTimeout(()=>coin.remove(),1300);
+  }
+}
+
+
+/* 🏆 WIN TEXT */
+function showWinText(amount){
+  const t = document.getElementById('winText');
+  t.textContent = `+${amount} COINS`;
+  t.classList.remove('show');
+  void t.offsetWidth;
+  t.classList.add('show');
+}
+
+/* 📳 VIBRATION (mobile) */
+function vibrateWin(){
+  if(navigator.vibrate){
+    navigator.vibrate([120,60,120]);
+  }
+}
+
+
+function toggleSound(){
+  soundOn = !soundOn;
+  soundBtn.textContent = soundOn ? '🔊' : '🔇';
+}
+
+
+/* DATA */
+const animals=[
+ {name:'Deer',icon:'🦌'},
+ {name:'Gourd',icon:'🎃'},
+ {name:'Rooster',icon:'🐓'},
+ {name:'Fish',icon:'🐟'},
+ {name:'Crab',icon:'🦀'},
+ {name:'Shrimp',icon:'🦐'}
+];
+let selected=null, coins=100, bet=10, rolling=false;
+
+/* UI */
+const registerBox=document.getElementById('registerBox');
+const loginBox=document.getElementById('loginBox');
+const gameDiv=document.getElementById('game');
+const topBar=document.getElementById('topBar');
+const board=document.getElementById('board');
+const diceResult=document.getElementById('diceResult');
+const ranking=document.getElementById('ranking');
+const userSpan=document.getElementById('user');
+const coinsSpan=document.getElementById('coins');
+const avatar=document.getElementById('avatar');
+
+regPhoto.onchange=()=>fileName.textContent=regPhoto.files[0]?.name||'No file';
+
+/* AUTH */
+function showLogin(){
+ registerBox.classList.add('hidden');
+ loginBox.classList.remove('hidden');
+}
+function register(){
+ const u=regUser.value.trim(),p=regPass.value;
+ if(!u||!p) return alert('Fill all');
+ const users=JSON.parse(localStorage.users||'{}');
+ if(users[u]) return alert('Exists');
+ users[u]={password:p,coins:100,photo:''};
+ if(regPhoto.files[0]){
+  const r=new FileReader();
+  r.onload=()=>{users[u].photo=r.result;save(u,users)};
+  r.readAsDataURL(regPhoto.files[0]);
+ }else save(u,users);
+}
+function login(){
+ const users=JSON.parse(localStorage.users||'{}');
+ if(!users[logUser.value]||users[logUser.value].password!==logPass.value)
+  return alert('Wrong login');
+ save(logUser.value,users);
+}
+function save(u,users){
+ localStorage.users=JSON.stringify(users);
+ localStorage.currentUser=u;
+ showGame();
+}
+
+/* GAME */
+function showGame(){
+ const u=localStorage.currentUser;
+ if(!u) return;
+ const users=JSON.parse(localStorage.users);
+ coins=users[u].coins;
+ registerBox.classList.add('hidden');
+ loginBox.classList.add('hidden');
+ gameDiv.classList.remove('hidden');
+ topBar.style.display='flex';
+ userSpan.textContent=u;
+ coinsSpan.textContent=coins;
+ avatar.src=users[u].photo||'https://via.placeholder.com/40';
+ loadRanking();
+}
+function flyCoins(count = 10){
+  const layer = document.getElementById('coinLayer');
+
+  for(let i=0;i<count;i++){
+    const coin = document.createElement('div');
+    coin.className = 'coin';
+    coin.textContent = '🪙';
+
+    coin.style.left = (window.innerWidth/2 + (Math.random()*120 - 60)) + 'px';
+    coin.style.bottom = '120px';
+    coin.style.animationDelay = (Math.random()*0.3) + 's';
+
+    layer.appendChild(coin);
+
+    setTimeout(()=>coin.remove(),1500);
+  }
+}
+
+
+animals.forEach(a=>{
+ const d=document.createElement('div');
+ d.className='item';
+ d.innerHTML=`<div class="icon">${a.icon}</div>${a.name}`;
+ d.onclick=()=>{
+  document.querySelectorAll('.item').forEach(x=>x.classList.remove('active'));
+  d.classList.add('active'); selected=a.name;
+ };
+ board.appendChild(d);
+});
+
+function rollDice(){
+  if(rolling) return;
+
+  if(coins <= 0){
+    outOfCoins();
+    return;
+  }
+
+  if(!selected || coins < bet) return;
+  rolling = true;
+
+
+  if (soundOn) {
+    rollSound.currentTime = 0;
+    rollSound.loop = true;
+    rollSound.play();
+  }
+
+  diceResult.textContent = '🎲 Rolling...';
+
+  setTimeout(() => {
+
+    rollSound.pause();
+    rollSound.loop = false;
+    rollSound.currentTime = 0;
+
+    const oldCoins = coins; // ⭐ save old coins
+
+    const picks = Array.from({ length: 3 }, () =>
+      animals[Math.floor(Math.random() * animals.length)]
+    );
+
+    if (soundOn) {
+      revealSound.currentTime = 0;
+      revealSound.play();
+    }
+const match = picks.filter(p => p.name === selected).length;
+coins += match ? bet * match : -bet;
+
+/* 🏆 WIN */
+if (coins > oldCoins && soundOn) {
+  const gain = coins - oldCoins;
+
+  winSound.currentTime = 0;
+  winSound.play();
+
+  showWinText(gain);          // 🏆 text
+  flyCoinsToTop(match>=2?18:10); // 🪙 coins
+  vibrateWin();               // 📳 vibration
+}
+
+
+
+    const users = JSON.parse(localStorage.users);
+    users[localStorage.currentUser].coins = coins;
+    localStorage.users = JSON.stringify(users);
+    coinsSpan.textContent = coins;
+
+    diceResult.innerHTML =
+      '<div class="result">' +
+      picks.map(p => `<div class="die">${p.icon}</div>`).join('') +
+      '</div>';
+
+    loadRanking();
+    rolling = false;
+
+  }, 1200);
+}
+
+
+function loadRanking(){
+ ranking.innerHTML='';
+ Object.entries(JSON.parse(localStorage.users||'{}'))
+ .sort((a,b)=>b[1].coins-a[1].coins)
+ .slice(0,5)
+ .forEach(([u,d],i)=>{
+  ranking.innerHTML+=`
+   <div class="rank-item">
+    <div>${i+1}</div>
+    <img class="rank-avatar" src="${d.photo||'https://via.placeholder.com/36'}">
+    <div class="rank-name">${u}</div>
+    <div>💰 ${d.coins}</div>
+   </div>`;
+ });
+}
+
+function logout(){localStorage.removeItem('currentUser');location.reload()}
+if(localStorage.currentUser) showGame();
+updateGoal();
+function outOfCoins(){
+  localStorage.coinTimeout = Date.now();
+  alert('⏳ Please wait 1 hour to get 100 coins back.');
+}
+
+function checkCoinReset(){
+  const t = localStorage.coinTimeout;
+  if(!t) return;
+
+  const passed = Date.now() - Number(t);
+  if(passed >= WAIT_TIME){
+    coins = RESET_COINS;
+
+    const users = JSON.parse(localStorage.users);
+    users[localStorage.currentUser].coins = coins;
+    localStorage.users = JSON.stringify(users);
+
+    coinsSpan.textContent = coins;
+    updateGoal();
+
+    localStorage.removeItem('coinTimeout');
+    alert('🎁 100 coins restored! You can play again.');
+  }
+}
+function showGame(){
+  const u = localStorage.currentUser;
+  if(!u) return;
+
+  const users = JSON.parse(localStorage.users);
+  coins = users[u].coins;
+
+  registerBox.classList.add('hidden');
+  loginBox.classList.add('hidden');
+  gameDiv.classList.remove('hidden');
+  topBar.style.display='flex';
+
+  userSpan.textContent = u;
+  coinsSpan.textContent = coins;
+  avatar.src = users[u].photo || 'https://via.placeholder.com/40';
+
+  loadRanking();
+  updateGoal();
+  checkCoinReset(); // ⭐ ADD THIS
+}coinsSpan.textContent = coins;
+updateGoal();
+
+if(coins <= 0){
+  outOfCoins();
+}
+
+
+</script>
+</body>
+</html>

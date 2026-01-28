@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Kla Klok</title>
+
+<style>
+body{
+  margin:0;
+  height:100vh;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  background:linear-gradient(180deg,#1ea0ff,#8a9cff);
+  font-family:system-ui;
+}
+.dice{
+  font-size:70px;
+  animation:float 1.2s infinite ease-in-out;
+}
+.win{
+  font-size:36px;
+  color:#ff6b6b;
+  font-weight:bold;
+  text-align:center;
+}
+.tap{
+  margin-top:10px;
+  font-size:14px;
+  color:#fff;
+  opacity:.8;
+}
+@keyframes float{
+  0%,100%{transform:translateY(0)}
+  50%{transform:translateY(-16px)}
+}
+</style>
+</head>
+
+<body>
+
+<div id="splash">
+  <div class="dice">🎲 🎲</div>
+  <div class="win">WIN</div>
+  <div class="tap">👆 Tap to Start</div>
+
+</div>
+
+<!-- 🔊 SOUND -->
+<audio id="startSound" preload="auto"
+ src="https://assets.mixkit.co/sfx/preview/mixkit-arcade-game-start-222.mp3">
+</audio>
+
+<script>
+const sound = document.getElementById('startSound');
+
+function startGame(){
+  sound.currentTime = 0;
+
+  sound.play().then(()=>{
+    setTimeout(()=>{
+      window.location.href = "./index.html";
+    }, 1800);
+  }).catch(()=>{
+    // even if sound blocked, still go
+    window.location.href = "./index.html";
+  });
+}
+
+// MUST tap
+document.body.addEventListener('click', startGame, { once:true });
+</script>
+
+</body>
+</html>
